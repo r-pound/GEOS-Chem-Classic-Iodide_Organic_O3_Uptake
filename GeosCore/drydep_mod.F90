@@ -1134,6 +1134,7 @@ CONTAINS
 
 #ifdef LUO_WETDEP
     REAL(f8) :: HSTAR3D(State_Grid%NX,State_Grid%NY,NUMDEP)
+    REAL(f8) :: drydep_sf
 #endif
 
 #ifdef TOMAS
@@ -1235,6 +1236,12 @@ CONTAINS
           CALL GC_Error( ErrMsg, RC, 'drydep_mod.F90' )
           RETURN
        ENDIF
+       CALL HCO_GC_EvalFld( Input_Opt, State_Grid, 'CHL', State_Chm%CHLORA, RC )
+       IF ( RC /= GC_SUCCESS ) THEN
+          ErrMsg = 'Could not find surf_chlora in HEMCO data list!'
+          CALL GC_Error( ErrMsg, RC, 'drydep_mod.F90' )
+          RETURN
+       ENDIF
     ENDIF
 #endif
 
@@ -1303,6 +1310,7 @@ CONTAINS
     !$OMP PRIVATE( C1X,       VK,      I,       J,      IW                  )&
     !$OMP PRIVATE( DIAM,      DEN,     XLAI_FP, SUNCOS_FP,       CFRAC_FP   )&
     !$OMP PRIVATE( N_SPC,     alpha,   DEPVw,   VTSoutput,       VTSoutput_ )&
+    !$OMP PRIVATE( drydep_sf                                                )&
 #ifdef TOMAS
     !$OMP PRIVATE( BIN                                                      )&
 #endif
@@ -2215,10 +2223,24 @@ CONTAINS
              ! this is a loop over all surface types in the gridbox.
              !
              DO K = 1,NUMDEP
+                N_SPC = State_Chm%Map_DryDep(K)
                 IF ( LDEP(K) ) THEN
                    VK(K) = VD(K)
-                   VD(K) = VK(K) +.001D0* DBLE( IUSE(I,J,LDT) )/C1X(K)
-                   
+                   IOLSON = ILAND(I,J,LDT)+1
+                   II = IDEP(IOLSON)
+                   IF ((N_SPC .EQ. ID_O3) .AND. (II .EQ. 11) .AND. &
+                         (State_Chm%SALINITY(I,J) .GT. 20.0_f8)) THEN 
+                      drydep_sf = LOG10(State_Chm%CHLORA(I,J))
+                      IF (drydep_sf .LT. -1.5_f8) THEN
+                          drydep_sf = -1.5_f8
+                      ELSEIF (drydep_sf .GT. 1.0_f8) THEN
+                          drydep_sf = 1.0_f8
+                      ENDIF
+                      VD(K) = VK(K) +.001D0* (DBLE( IUSE(I,J,LDT) )/C1X(K)) & 
+                                *(0.578-0.42*drydep_sf)**-1
+                   ELSE
+                       VD(K) = VK(K) +.001D0* DBLE( IUSE(I,J,LDT) )/C1X(K)
+                   ENDIF 
                    IF (AEROSOL (K)) THEN
                       SpcId   =  NTRAIND(K)
                       SpcInfo => State_Chm%SpcData(SpcId)%Info

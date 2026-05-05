@@ -237,6 +237,7 @@ MODULE State_Chm_Mod
      !-----------------------------------------------------------------------
      REAL(fp),          POINTER :: Iodide       (:,:  ) ! Ocn surf iodide [nM]
      REAL(fp),          POINTER :: Salinity     (:,:  ) ! Ocn surf salinity [PSU]
+     REAL(fp),          POINTER :: CHLORA       (:,:  )
      REAL(fp),          POINTER :: DryDepFreq (:,:,:  ) ! Drydep freq [s-1]
      REAL(f8),          POINTER :: DryDepVel  (:,:,:  ) ! Dry deposition velocities
                                                         ! [m/s] - use REAL8 in drydep
@@ -565,6 +566,7 @@ CONTAINS
     ! Emissions and drydep quantities
     State_Chm%Iodide            => NULL()
     State_Chm%Salinity          => NULL()
+    State_Chm%CHLORA            => NULL()
     State_Chm%DryDepFreq        => NULL()
     State_Chm%DryDepVel         => NULL()
 #ifdef MODEL_GEOS
@@ -2054,6 +2056,23 @@ CONTAINS
             State_Grid = State_Grid,                                         &
             chmId      = chmId,                                              &
             Ptr2Data   = State_Chm%Salinity,                                 &
+            RC         = RC                                                 )
+
+       IF ( RC /= GC_SUCCESS ) THEN
+          errMsg = TRIM( errMsg_ir ) // TRIM( chmId )
+          CALL GC_Error( errMsg, RC, thisLoc )
+          RETURN
+       ENDIF
+    ENDIF
+
+    IF ( State_Chm%nDryDep > 0 ) THEN
+        chmId = 'CHLORA'
+        CALL Init_and_Register(                                              &
+            Input_Opt  = Input_Opt,                                          &
+            State_Chm  = State_Chm,                                          &
+            State_Grid = State_Grid,                                         &
+            chmId      = chmId,                                              &
+            Ptr2Data   = State_Chm%CHLORA,                                   &
             RC         = RC                                                 )
 
        IF ( RC /= GC_SUCCESS ) THEN
@@ -3588,6 +3607,14 @@ CONTAINS
        State_Chm%Salinity => NULL()
     ENDIF
 
+    IF ( ASSOCIATED( State_Chm%CHLORA ) ) THEN
+       DEALLOCATE( State_Chm%CHLORA, STAT=RC )
+       CALL GC_CheckVar( 'State_Chm%CHLORA', 2, RC )
+       IF ( RC /= GC_SUCCESS ) RETURN
+       State_Chm%CHLORA => NULL()
+    ENDIF
+
+
 #ifdef MODEL_GEOS
     IF ( ASSOCIATED( State_Chm%DryDepRa2m ) ) THEN
        DEALLOCATE( State_Chm%DryDepRa2m, STAT=RC )
@@ -4763,6 +4790,12 @@ CONTAINS
           IF ( isDesc  ) Desc  = 'Salinity'
           IF ( isUnits ) Units = 'PSU'
           IF ( isRank  ) Rank  = 2
+
+       CASE ( 'CHLORA' )
+          IF ( isDesc  ) Desc  = 'CHLORA'
+          IF ( isUnits ) Units = 'UNITLESS'
+          IF ( isRank  ) Rank  = 2
+
 
        CASE( 'DRYDEPFREQ' )
           IF ( isDesc  ) Desc   = 'Dry deposition frequencies'
