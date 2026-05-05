@@ -1134,9 +1134,8 @@ CONTAINS
 
 #ifdef LUO_WETDEP
     REAL(f8) :: HSTAR3D(State_Grid%NX,State_Grid%NY,NUMDEP)
-    REAL(f8) :: drydep_sf
 #endif
-
+    REAL(f8) :: drydep_sf
 #ifdef TOMAS
     ! For TOMAS aerosol (win, 7/15/09)
     INTEGER  :: BIN
