@@ -662,7 +662,7 @@ CONTAINS
 
     Iodide = IODIDE_IN*1.0E-9_f8 ! Convert from nM to M
 
-    a = Iodide*EXP((-8772.2/TEMPK)+51.5) !chemical reactivity
+    a = Iodide*5.4E10_f8*EXP(-7.0E3_f8/(8.31_f8*TEMPK)) !chemical reactivity
 
     D = 1.1E-6*EXP(-1896.0/TEMPK) ! diffusivity
 
@@ -1235,7 +1235,7 @@ CONTAINS
           CALL GC_Error( ErrMsg, RC, 'drydep_mod.F90' )
           RETURN
        ENDIF
-       CALL HCO_GC_EvalFld( Input_Opt, State_Grid, 'CHL', State_Chm%CHLORA, RC )
+       CALL HCO_GC_EvalFld( Input_Opt, State_Grid, 'surf_chlora', State_Chm%CHLORA, RC )
        IF ( RC /= GC_SUCCESS ) THEN
           ErrMsg = 'Could not find surf_chlora in HEMCO data list!'
           CALL GC_Error( ErrMsg, RC, 'drydep_mod.F90' )
@@ -1306,10 +1306,9 @@ CONTAINS
     !$OMP PRIVATE( CKUSTR,    REYNO,   CORR1,   CORR2,  Z0OBK,   RA         )&
     !$OMP PRIVATE( Z0OBK_Alt, RA_Alt,  DUMMY2_Alt,      DUMMY4_Alt          )&
     !$OMP PRIVATE( DUMMY1,    DUMMY2,  DUMMY3,  DUMMY4, DAIR,    RB         )&
-    !$OMP PRIVATE( C1X,       VK,      I,       J,      IW                  )&
+    !$OMP PRIVATE( C1X,       VK,      I,       J,      IW,      drydep_sf  )&
     !$OMP PRIVATE( DIAM,      DEN,     XLAI_FP, SUNCOS_FP,       CFRAC_FP   )&
     !$OMP PRIVATE( N_SPC,     alpha,   DEPVw,   VTSoutput,       VTSoutput_ )&
-    !$OMP PRIVATE( drydep_sf                                                )&
 #ifdef TOMAS
     !$OMP PRIVATE( BIN                                                      )&
 #endif
@@ -1568,7 +1567,15 @@ CONTAINS
                          alpha = 10.0_f8**(-0.25-0.013*( &
                                            State_Met%TSKIN(I,J)-273.16_f8))
                          RSURFC(K,LDT) = 1.0_f8/(alpha*DEPVw)
-
+                         drydep_sf = LOG10(State_Chm%CHLORA(I,J))
+                         IF (drydep_sf .LT. -1.5_f8) THEN
+                             drydep_sf = -1.5_f8
+                         ENDIF
+                         IF (drydep_sf .GT. 1.0_f8) THEN
+                             drydep_sf = 1.0_f8
+                         ENDIF
+                         drydep_sf = 0.578_f8-(0.42_f8*drydep_sf)
+                         RSURFC(K,LDT) = RSURFC(K,LDT)*drydep_sf
                       ELSE
 
                          ! It's not 'ocean' so we instead don't change it from
@@ -2222,24 +2229,10 @@ CONTAINS
              ! this is a loop over all surface types in the gridbox.
              !
              DO K = 1,NUMDEP
-                N_SPC = State_Chm%Map_DryDep(K)
+             !N_SPC = State_Chm%Map_DryDep(K)
                 IF ( LDEP(K) ) THEN
                    VK(K) = VD(K)
-                   IOLSON = ILAND(I,J,LDT)+1
-                   II = IDEP(IOLSON)
-                   IF ((N_SPC .EQ. ID_O3) .AND. (II .EQ. 11) .AND. &
-                         (State_Chm%SALINITY(I,J) .GT. 20.0_f8)) THEN 
-                      drydep_sf = LOG10(State_Chm%CHLORA(I,J))
-                      IF (drydep_sf .LT. -1.5_f8) THEN
-                          drydep_sf = -1.5_f8
-                      ELSEIF (drydep_sf .GT. 1.0_f8) THEN
-                          drydep_sf = 1.0_f8
-                      ENDIF
-                      VD(K) = VK(K) +.001D0* (DBLE( IUSE(I,J,LDT) )/C1X(K)) & 
-                                *(0.578-0.42*drydep_sf)**-1
-                   ELSE
-                       VD(K) = VK(K) +.001D0* DBLE( IUSE(I,J,LDT) )/C1X(K)
-                   ENDIF 
+                   VD(K) = VK(K) +.001D0* DBLE( IUSE(I,J,LDT) )/C1X(K)
                    IF (AEROSOL (K)) THEN
                       SpcId   =  NTRAIND(K)
                       SpcInfo => State_Chm%SpcData(SpcId)%Info
