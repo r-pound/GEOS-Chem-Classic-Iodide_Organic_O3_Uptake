@@ -1574,7 +1574,7 @@ CONTAINS
                          IF (drydep_sf .GT. 1.0_f8) THEN
                              drydep_sf = 1.0_f8
                          ENDIF
-                         drydep_sf = 0.578_f8-(0.42_f8*drydep_sf)
+                         drydep_sf = (0.599_f8-0.4362_f8*drydep_sf)**-1.0_f8
                          RSURFC(K,LDT) = RSURFC(K,LDT)*drydep_sf
                       ELSE
 
