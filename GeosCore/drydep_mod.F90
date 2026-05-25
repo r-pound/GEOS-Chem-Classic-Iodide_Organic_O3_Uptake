@@ -662,7 +662,7 @@ CONTAINS
 
     Iodide = IODIDE_IN*1.0E-9_f8 ! Convert from nM to M
 
-    a = Iodide**5.4E10_f8*EXP(-7.0E3_f8/(8.31_f8*TEMPK)) !chemical reactivity
+    a = Iodide*5.4E10_f8*EXP(-7.0E3_f8/(8.31_f8*TEMPK)) !chemical reactivity
 
     D = 1.1E-6*EXP(-1896.0/TEMPK) ! diffusivity
 
